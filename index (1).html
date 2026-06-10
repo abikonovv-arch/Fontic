@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fontic — Шрифтоискатель</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg:             #0a0a0a;
+      --surface:        #111111;
+      --border:         #1f1f1f;
+      --border-hover:   #3a3a3a;
+      --text-primary:   #FFFFFF;
+      --text-secondary: #888888;
+      --text-muted:     #444444;
+      --accent:         #7C3AED;
+      --accent-glow:    rgba(124, 58, 237, 0.2);
+      --radius-card:    24px;
+      --radius-btn:     10px;
+      --radius-zone:    16px;
+      --font:           'Inter', -apple-system, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text-primary);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* ─────────────────────────────────────────
+       ФОНОВАЯ СЕТКА
+    ───────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─────────────────────────────────────────
+       ФИОЛЕТОВОЕ СВЕЧЕНИЕ
+    ───────────────────────────────────────── */
+    body::after {
+      content: '';
+      position: fixed;
+      top: -200px;
+      right: -100px;
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, rgba(124, 58, 237, 0.12) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Всё содержимое поверх фона */
+    .navbar, main, footer, .history-section, .modal-overlay {
+      position: relative;
+      z-index: 1;
+    }
+
+    /* ─────────────────────────────────────────
+       АНИМАЦИИ ПОЯВЛЕНИЯ
+    ───────────────────────────────────────── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Классы анимации с задержками */
+    .anim { opacity: 0; }
+    .anim.visible { animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+
+    .anim-delay-1 { animation-delay: 0.05s; }
+    .anim-delay-2 { animation-delay: 0.15s; }
+    .anim-delay-3 { animation-delay: 0.25s; }
+    .anim-delay-4 { animation-delay: 0.35s; }
+    .anim-delay-5 { animation-delay: 0.45s; }
+    .anim-delay-6 { animation-delay: 0.55s; }
+
+    /* Плавное появление карточки */
+    .anim-card { opacity: 0; }
+    .anim-card.visible {
+      animation: fadeUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.3s forwards;
+    }
+
+    /* ─────────────────────────────────────────
+       НАВБАР
+    ───────────────────────────────────────── */
+    .navbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 48px;
+      border-bottom: 1px solid var(--border);
+      animation: fadeIn 0.4s ease forwards;
+    }
+
+    .navbar-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .navbar-links {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .navbar-link {
+      font-size: 14px;
+      color: var(--text-secondary);
+      text-decoration: none;
+      padding: 6px 14px;
+      border-radius: 8px;
+      transition: color 0.2s, background 0.2s;
+    }
+
+    .navbar-link:hover {
+      color: var(--text-primary);
+      background: var(--surface);
+    }
+
+    .navbar-premium {
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      color: #fff;
+      background: var(--accent);
+      border: none;
+      border-radius: 8px;
+      padding: 7px 16px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      letter-spacing: -0.01em;
+    }
+
+    .navbar-premium:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(124, 58, 237, 0.4);
+    }
+
+    /* ─── МОДАЛЬНОЕ ОКНО ─── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+      animation: fadeIn 0.2s ease forwards;
+    }
+
+    .modal-overlay.hidden { display: none; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 32px;
+      width: 100%;
+      max-width: 560px;
+      animation: fadeUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+    }
+
+    .modal-title {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+
+    .modal-close {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 14px;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: color 0.2s, border-color 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-close:hover {
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+
+    .modal-plans {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .plan {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      position: relative;
+    }
+
+    .plan-accent {
+      border-color: var(--accent);
+      background: rgba(124, 58, 237, 0.04);
+    }
+
+    .plan-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: rgba(124, 58, 237, 0.15);
+      border-radius: 20px;
+      padding: 3px 10px;
+      margin-bottom: 12px;
+      letter-spacing: 0.02em;
+    }
+
+    .plan-name {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .plan-price {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      margin-bottom: 20px;
+    }
+
+    .plan-price span {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--text-secondary);
+    }
+
+    .plan-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 24px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .plan-features li.muted { color: var(--text-muted); }
+
+    .plan-btn {
+      width: 100%;
+      padding: 11px;
+      border-radius: var(--radius-btn);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s;
+    }
+
+    .plan-btn:hover { opacity: 0.85; transform: translateY(-1px); }
+
+    .plan-btn-secondary {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-hover);
+    }
+
+    .plan-btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+    }
+
+    @media (max-width: 480px) {
+      .modal-plans { grid-template-columns: 1fr; }
+    }
+
+    .logo-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: pulse 2.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 6px var(--accent); }
+      50%       { box-shadow: 0 0 16px var(--accent), 0 0 32px var(--accent-glow); }
+    }
+
+    @media (max-width: 600px) {
+      .navbar-links { display: none; }
+      .navbar { padding: 16px 20px; }
+    }
+
+    /* ─────────────────────────────────────────
+       ГЛАВНАЯ СЕКЦИЯ
+    ───────────────────────────────────────── */
+    .hero {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 80px 48px;
+      align-items: center;
+    }
+
+    .hero-left { padding-right: 64px; }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--accent);
+      border: 1px solid rgba(124, 58, 237, 0.3);
+      border-radius: 20px;
+      padding: 4px 12px;
+      margin-bottom: 24px;
+      letter-spacing: 0.02em;
+      font-weight: 500;
+    }
+
+    .hero-tag-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+
+    .hero-title {
+      font-size: 52px;
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -0.04em;
+      margin-bottom: 20px;
+    }
+
+    .hero-title em {
+      font-style: normal;
+      color: var(--accent);
+    }
+
+    .hero-desc {
+      font-size: 16px;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      margin-bottom: 40px;
+      max-width: 380px;
+    }
+
+    .hero-features {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--text-secondary);
+      transition: color 0.2s;
+    }
+
+    .feature-item:hover { color: var(--text-primary); }
+
+    .feature-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s, transform 0.2s;
+    }
+
+    /* Иконка слегка подпрыгивает при наведении на feature-item */
+    .feature-item:hover .feature-icon {
+      background: rgba(124, 58, 237, 0.12);
+      border-color: rgba(124, 58, 237, 0.3);
+      transform: translateY(-2px);
+    }
+
+    /* ─── СЧЁТЧИКИ ─── */
+    .hero-stats {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-top: 40px;
+      padding-top: 32px;
+      border-top: 1px solid var(--border);
+    }
+
+    .stat-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-number {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .stat-divider {
+      width: 1px;
+      height: 32px;
+      background: var(--border);
+      flex-shrink: 0;
+    }
+    /* ─── ПРАВАЯ КОЛОНКА ─── */
+    .hero-right {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-card);
+      padding: 36px;
+    }
+
+    /* ─────────────────────────────────────────
+       ЭТАПЫ — плавное переключение
+    ───────────────────────────────────────── */
+    .stage {
+      display: none;
+      opacity: 0;
+    }
+
+    .stage.active {
+      display: block;
+      animation: fadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* ─── ЭТАП 1: ЗАГРУЗКА ─── */
+    .drop-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      border: 1px dashed var(--border-hover);
+      border-radius: var(--radius-zone);
+      padding: 48px 24px;
+      cursor: pointer;
+      transition: border-color 0.25s, background 0.25s, box-shadow 0.25s, transform 0.25s;
+      background: transparent;
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .drop-zone:hover {
+      border-color: var(--accent);
+      background: rgba(124, 58, 237, 0.04);
+      box-shadow: 0 0 0 4px var(--accent-glow);
+      transform: translateY(-2px);
+    }
+
+    .drop-zone.dragover {
+      border-color: var(--accent);
+      background: rgba(124, 58, 237, 0.08);
+      box-shadow: 0 0 0 4px var(--accent-glow);
+      transform: scale(1.01);
+    }
+
+    .drop-zone.file-selected {
+      border-style: solid;
+      border-color: var(--accent);
+      background: rgba(124, 58, 237, 0.04);
+    }
+
+    .drop-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      background: var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+      transition: background 0.2s, transform 0.3s;
+    }
+
+    .drop-zone:hover .drop-icon {
+      background: rgba(124, 58, 237, 0.18);
+      transform: scale(1.1);
+    }
+
+    .drop-zone.file-selected .drop-icon {
+      background: rgba(124, 58, 237, 0.18);
+    }
+
+    .drop-label {
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .drop-label strong { color: var(--text-primary); font-weight: 500; }
+    .drop-label .link  { color: var(--accent); font-weight: 500; }
+
+    .drop-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .btn-analyze {
+      display: none;
+      width: 100%;
+      padding: 14px;
+      background: var(--accent);
+      color: #fff;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      letter-spacing: -0.01em;
+    }
+
+    .btn-analyze:hover {
+      opacity: 0.9;
+      box-shadow: 0 4px 20px rgba(124, 58, 237, 0.4);
+      transform: translateY(-1px);
+    }
+
+    .btn-analyze:active { transform: scale(0.98); }
+    .btn-analyze.visible {
+      display: block;
+      animation: fadeUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* ─── ЭТАП 2: АНАЛИЗ ─── */
+    .analyzing {
+      text-align: center;
+      padding: 48px 0;
+    }
+
+    .spinner {
+      width: 36px;
+      height: 36px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 20px;
+    }
+
+    .analyzing-title {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .analyzing-sub {
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+
+    /* ─── ЭТАП 3: РЕЗУЛЬТАТ ─── */
+    .result-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .result-font-name {
+      font-size: 40px;
+      font-weight: 700;
+      letter-spacing: -0.04em;
+      margin-bottom: 4px;
+    }
+
+    .result-confidence {
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 24px;
+    }
+
+    .result-preview {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-zone);
+      padding: 28px 24px;
+      margin-bottom: 20px;
+      text-align: center;
+      transition: border-color 0.2s;
+    }
+
+    .result-preview:hover { border-color: var(--border-hover); }
+
+    .result-preview-text {
+      font-size: 38px;
+      color: var(--text-primary);
+      letter-spacing: -0.02em;
+    }
+
+    /* ─── LIVE PREVIEW ─── */
+    .live-preview-wrap {
+      margin-bottom: 20px;
+    }
+
+    .live-preview-label {
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .live-preview-input {
+      width: 100%;
+      padding: 14px 16px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-zone);
+      color: var(--text-primary);
+      font-family: inherit; /* меняется динамически через JS */
+      font-size: 20px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .live-preview-input::placeholder { color: var(--text-muted); }
+
+    .live-preview-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .result-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      padding: 12px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 500;
+      border: 1px solid var(--border-hover);
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      transition: color 0.2s, border-color 0.2s, transform 0.15s;
+    }
+
+    .btn-secondary:hover {
+      color: var(--text-primary);
+      border-color: #666;
+      transform: translateY(-1px);
+    }
+
+    .btn-primary {
+      flex: 1;
+      padding: 12px;
+      background: var(--accent);
+      color: #fff;
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      border: none;
+      border-radius: var(--radius-btn);
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.15s, box-shadow 0.2s;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-primary:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 20px rgba(124, 58, 237, 0.4);
+    }
+
+    /* ─────────────────────────────────────────
+       ИСТОРИЯ ШРИФТОВ
+    ───────────────────────────────────────── */
+    .history-section {
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 0 48px 60px;
+    }
+
+    .history-section.hidden { display: none; }
+
+    .history-title {
+      font-size: 13px;
+      color: var(--text-muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+      padding-top: 32px;
+      border-top: 1px solid var(--border);
+    }
+
+    .history-list {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.2s, background 0.2s;
+      animation: fadeUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .history-item:hover {
+      border-color: var(--accent);
+      background: rgba(124, 58, 237, 0.05);
+      transform: translateY(-2px);
+    }
+
+    .history-item-name {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .history-item-conf {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ─────────────────────────────────────────
+       ФУТЕР
+    ───────────────────────────────────────── */
+    .footer {
+      padding: 20px 48px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+    }
+
+    .footer p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* ─────────────────────────────────────────
+       МОБАЙЛ
+    ───────────────────────────────────────── */
+    @media (max-width: 768px) {
+      .navbar { padding: 16px 20px; }
+
+      .hero {
+        grid-template-columns: 1fr;
+        padding: 40px 20px;
+        gap: 40px;
+      }
+
+      .hero-left { padding-right: 0; }
+      .hero-title { font-size: 36px; }
+      .hero-desc  { font-size: 15px; margin-bottom: 32px; }
+      .card       { padding: 24px 20px; }
+
+      .history-section { padding: 0 20px 40px; }
+      .footer          { padding: 20px; }
+    }
+
+    /* Уважаем настройку "меньше анимаций" в системе */
+    @media (prefers-reduced-motion: reduce) {
+      .anim, .anim-card, .stage.active, .btn-analyze.visible { animation: none; opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- НАВБАР -->
+  <nav class="navbar">
+    <div class="navbar-logo">
+      <div class="logo-dot"></div>
+      Fontic
+    </div>
+    <div class="navbar-links">
+      <a href="#" class="navbar-link" id="btnFeatures">Возможности</a>
+      <a href="mailto:your@email.com" class="navbar-link">Связаться</a>
+    </div>
+    <button class="navbar-premium" id="btnPremium">✦ Премиум</button>
+  </nav>
+
+  <!-- МОДАЛЬНОЕ ОКНО ПРЕМИУМ -->
+  <div class="modal-overlay hidden" id="modalOverlay">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Выбери тариф</div>
+        <button class="modal-close" id="modalClose">✕</button>
+      </div>
+      <div class="modal-plans">
+
+        <!-- БЕСПЛАТНЫЙ -->
+        <div class="plan">
+          <div class="plan-name">Бесплатно</div>
+          <div class="plan-price">0 ₽<span>/мес</span></div>
+          <ul class="plan-features">
+            <li>✓ 10 запросов в день</li>
+            <li>✓ История до 8 шрифтов</li>
+            <li>✓ Live Preview</li>
+            <li class="muted">✗ PSD-шаблоны</li>
+            <li class="muted">✗ Безлимит запросов</li>
+          </ul>
+          <button class="plan-btn plan-btn-secondary">Текущий план</button>
+        </div>
+
+        <!-- ПРЕМИУМ -->
+        <div class="plan plan-accent">
+          <div class="plan-badge">Популярный</div>
+          <div class="plan-name">Pro</div>
+          <div class="plan-price">499 ₽<span>/мес</span></div>
+          <ul class="plan-features">
+            <li>✓ Безлимит запросов</li>
+            <li>✓ История до 50 шрифтов</li>
+            <li>✓ Live Preview</li>
+            <li>✓ PSD-шаблоны</li>
+            <li>✓ Приоритетная поддержка</li>
+          </ul>
+          <button class="plan-btn plan-btn-primary">Скоро →</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ГЛАВНАЯ СЕКЦИЯ -->
+  <main class="hero">
+
+    <!-- ЛЕВАЯ КОЛОНКА -->
+    <div class="hero-left">
+      <div class="hero-tag anim anim-delay-1">
+        <div class="hero-tag-dot"></div>
+        Инструмент для дизайнеров
+      </div>
+
+      <h1 class="hero-title anim anim-delay-2">Заскринил —<br><em>нашёл.</em></h1>
+
+      <p class="hero-desc anim anim-delay-3">
+        Загрузи скриншот со шрифтом. AI определит его название и выдаст ссылку за секунды.
+      </p>
+
+      <div class="hero-features">
+        <div class="feature-item anim anim-delay-4">
+          <div class="feature-icon">⚡</div>
+          Быстро
+        </div>
+        <div class="feature-item anim anim-delay-5">
+          <div class="feature-icon">🎯</div>
+          Точно
+        </div>
+        <div class="feature-item anim anim-delay-6">
+          <div class="feature-icon">✦</div>
+          Удобно
+        </div>
+      </div>
+
+      <div class="hero-stats anim anim-delay-6">
+        <div class="stat-item">
+          <div class="stat-number">1 200+</div>
+          <div class="stat-label">дизайнеров</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-number">50 000+</div>
+          <div class="stat-label">шрифтов найдено</div>
+        </div>
+        <div class="stat-divider"></div>
+        <div class="stat-item">
+          <div class="stat-number">3 сек</div>
+          <div class="stat-label">среднее время</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ПРАВАЯ КОЛОНКА -->
+    <div class="hero-right">
+      <div class="card anim-card">
+
+        <!-- ЭТАП 1: ЗАГРУЗКА -->
+        <div class="stage active" id="stage-upload">
+          <label for="fileInput" class="drop-zone" id="dropZone">
+            <input type="file" id="fileInput" accept="image/*" style="display:none">
+            <div class="drop-icon">📷</div>
+            <div class="drop-label">
+              <strong>Перетащи сюда</strong> или <span class="link">выбери файл</span>
+            </div>
+            <div class="drop-hint">PNG, JPG, WEBP — до 10 МБ</div>
+          </label>
+          <button class="btn-analyze" id="btnAnalyze">Определить шрифт →</button>
+        </div>
+
+        <!-- ЭТАП 2: АНАЛИЗ -->
+        <div class="stage" id="stage-analyzing">
+          <div class="analyzing">
+            <div class="spinner"></div>
+            <div class="analyzing-title">Анализирую шрифт…</div>
+            <div class="analyzing-sub">Обычно занимает 2–3 секунды</div>
+          </div>
+        </div>
+
+        <!-- ЭТАП 3: РЕЗУЛЬТАТ -->
+        <div class="stage" id="stage-result">
+          <div class="result-label">Найденный шрифт</div>
+          <div class="result-font-name" id="resultName">Inter</div>
+          <div class="result-confidence" id="resultConfidence">Уверенность: 94%</div>
+
+          <div class="result-preview">
+            <div class="result-preview-text" id="previewText">Aa Bb Cc 123</div>
+          </div>
+
+          <div class="live-preview-wrap">
+            <div class="live-preview-label">Введи свой текст</div>
+            <input
+              type="text"
+              class="live-preview-input"
+              id="liveInput"
+              placeholder="Напиши что-нибудь…"
+              maxlength="60"
+            >
+          </div>
+
+          <div class="result-actions">
+            <button class="btn-secondary" id="btnReset">← Назад</button>
+            <a href="#" class="btn-primary" id="resultLink" target="_blank">Найти шрифт →</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- ИСТОРИЯ ШРИФТОВ -->
+  <section class="history-section hidden" id="historySection">
+    <div class="history-title">История поиска</div>
+    <div class="history-list" id="historyList"></div>
+  </section>
+
+  <!-- ФУТЕР -->
+  <footer class="footer">
+    <p>Fontic · Инструмент для дизайнеров · Beta</p>
+  </footer>
+
+  <script>
+    // ─── МОДАЛЬНОЕ ОКНО ──────────────────────────
+    const modalOverlay = document.getElementById('modalOverlay');
+    const btnPremium   = document.getElementById('btnPremium');
+    const modalClose   = document.getElementById('modalClose');
+
+    btnPremium.addEventListener('click', () => {
+      modalOverlay.classList.remove('hidden');
+    });
+
+    modalClose.addEventListener('click', () => {
+      modalOverlay.classList.add('hidden');
+    });
+
+    // Закрыть по клику на фон
+    modalOverlay.addEventListener('click', (e) => {
+      if (e.target === modalOverlay) modalOverlay.classList.add('hidden');
+    });
+
+    // Закрыть по Escape
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') modalOverlay.classList.add('hidden');
+    });
+
+    // ─── ЭЛЕМЕНТЫ ───────────────────────────────
+    const fileInput      = document.getElementById('fileInput');
+    const dropZone       = document.getElementById('dropZone');
+    const btnAnalyze     = document.getElementById('btnAnalyze');
+    const btnReset       = document.getElementById('btnReset');
+    const stageUpload    = document.getElementById('stage-upload');
+    const stageAnalyzing = document.getElementById('stage-analyzing');
+    const stageResult    = document.getElementById('stage-result');
+    const historySection = document.getElementById('historySection');
+    const historyList    = document.getElementById('historyList');
+
+    // ─── АНИМАЦИЯ ПОЯВЛЕНИЯ ПРИ ЗАГРУЗКЕ ────────
+    // Запускаем через requestAnimationFrame — гарантирует что браузер успел отрисовать
+    requestAnimationFrame(() => {
+      document.querySelectorAll('.anim').forEach(el => el.classList.add('visible'));
+      document.querySelectorAll('.anim-card').forEach(el => el.classList.add('visible'));
+    });
+
+    // ─── ПЕРЕКЛЮЧЕНИЕ ЭТАПОВ ────────────────────
+    function showStage(stage) {
+      [stageUpload, stageAnalyzing, stageResult].forEach(s => {
+        s.classList.remove('active');
+        s.style.opacity = 0;
+      });
+      stage.classList.add('active');
+    }
+
+    // ─── ВЫБОР ФАЙЛА ────────────────────────────
+    fileInput.addEventListener('change', function () {
+      if (this.files && this.files[0]) onFileSelected(this.files[0]);
+    });
+
+    function onFileSelected(file) {
+      dropZone.querySelector('.drop-label').innerHTML = `<strong>${file.name}</strong>`;
+      dropZone.querySelector('.drop-hint').textContent = (file.size / 1024).toFixed(0) + ' КБ';
+      dropZone.classList.add('file-selected');
+      btnAnalyze.classList.add('visible');
+    }
+
+    // ─── DRAG & DROP ─────────────────────────────
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file && file.type.startsWith('image/')) onFileSelected(file);
+    });
+
+    // ─── АНАЛИЗ (заглушка — заменим на API) ──────
+    btnAnalyze.addEventListener('click', () => {
+      showStage(stageAnalyzing);
+      setTimeout(() => {
+        showResult({ name: 'Inter', confidence: 94, url: 'https://fonts.google.com/specimen/Inter' });
+      }, 2200);
+    });
+
+    function showResult({ name, confidence, url }) {
+      document.getElementById('resultName').textContent = name;
+      document.getElementById('resultConfidence').textContent = `Уверенность: ${confidence}%`;
+      document.getElementById('previewText').style.fontFamily = name;
+      document.getElementById('resultLink').href = url;
+
+      // Live Preview — сбрасываем поле и ставим нужный шрифт
+      const liveInput = document.getElementById('liveInput');
+      liveInput.value = '';
+      liveInput.style.fontFamily = name;
+
+      showStage(stageResult);
+      saveToHistory({ name, confidence, url });
+    }
+
+    // Live Preview — обновляем превью при вводе
+    document.getElementById('liveInput').addEventListener('input', function () {
+      const previewText = document.getElementById('previewText');
+      previewText.textContent = this.value || 'Aa Bb Cc 123';
+    });
+
+    // ─── СБРОС ───────────────────────────────────
+    btnReset.addEventListener('click', () => {
+      fileInput.value = '';
+      dropZone.classList.remove('file-selected');
+      dropZone.querySelector('.drop-label').innerHTML =
+        '<strong>Перетащи сюда</strong> или <span class="link">выбери файл</span>';
+      dropZone.querySelector('.drop-hint').textContent = 'PNG, JPG, WEBP — до 10 МБ';
+      btnAnalyze.classList.remove('visible');
+      showStage(stageUpload);
+    });
+
+    // ─── ИСТОРИЯ (localStorage) ──────────────────
+    // Загружаем историю при старте
+    function loadHistory() {
+      const data = JSON.parse(localStorage.getItem('fontai-history') || '[]');
+      if (data.length > 0) {
+        historySection.classList.remove('hidden');
+        historyList.innerHTML = '';
+        data.forEach(item => addHistoryItem(item));
+      }
+    }
+
+    // Сохраняем новый результат
+    function saveToHistory(item) {
+      let data = JSON.parse(localStorage.getItem('fontai-history') || '[]');
+      // Не дублируем одинаковые шрифты
+      data = data.filter(d => d.name !== item.name);
+      data.unshift(item); // добавляем в начало
+      if (data.length > 8) data = data.slice(0, 8); // максимум 8
+      localStorage.setItem('fontai-history', JSON.stringify(data));
+      historySection.classList.remove('hidden');
+      historyList.innerHTML = '';
+      data.forEach(d => addHistoryItem(d));
+    }
+
+    // Рисуем карточку в истории
+    function addHistoryItem({ name, confidence, url }) {
+      const el = document.createElement('div');
+      el.className = 'history-item';
+      el.innerHTML = `
+        <div>
+          <div class="history-item-name">${name}</div>
+          <div class="history-item-conf">${confidence}%</div>
+        </div>
+      `;
+      el.addEventListener('click', () => {
+        showResult({ name, confidence, url });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      historyList.appendChild(el);
+    }
+
+    // Запускаем историю при загрузке страницы
+    loadHistory();
+  </script>
+
+</body>
+</html>
